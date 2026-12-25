@@ -2,7 +2,7 @@
 
 **Last Updated:** 2026-12-25  
 **Maintained By:** Architect & Librarian (Governance-Based SDLC)  
-**Status:** 85/147 stories complete | 71 migrations | 69% backend branch coverage (target: 80%) | Admin persona (Super User + Tenant Admins) shipped
+**Status:** 85/148 stories complete | 71 migrations | 69% backend branch coverage (target: 80%) | Admin persona (Super User + Tenant Admins) shipped
 
 ---
 
@@ -384,7 +384,7 @@ All foundational security and operational stories shipped:
 
 ## Immediate Next Priorities (Top 5)
 
-### 1. **Cross-Tenant WRITE-Side RLS Gap (HIGH, no story yet)**
+### 1. **Cross-Tenant WRITE-Side RLS Gap (US-889, P0, draft awaiting Gate 1)**
 **Effort:** ARCHITECT design first, then 3–5 days  
 **Impact:** Production correctness. After US-858 enforced real RLS, the same cross-tenant gap that was fixed on SELECT for `loads` still exists on claim/pickup/delivery/documents/events. It will break in production and is not E2E-covered.  
 **Work:**
@@ -431,7 +431,7 @@ All foundational security and operational stories shipped:
 | :--- | :--- | :--- | :--- |
 | Backend coverage below 80% target | Hard gate enforcement | 🔄 IN_PROGRESS | Currently 69% (last recorded); gate also not executed by `backend-tester` (`mvn clean test`) |
 | E2E test suite debt (`US-E2EDEBT-001`) | 59 tests failing across 22 spec files | 📋 BACKLOG | Pre-existing; surfaced by first-ever CI e2e run; incremental per-story triage |
-| Cross-tenant RLS gap (WRITE-side) | SELECT fixed (V20260722_0100); claim/pickup/delivery/documents/events writes by a different tenant will fail under real RLS | ⚠️ OPEN | HIGH. Needs ARCHITECT story (`app.current_user` GUC + policy audit); not E2E-covered |
+| Cross-tenant RLS gap (WRITE-side) | SELECT fixed (V20260722_0100); claim/pickup/delivery/documents/events writes by a different tenant will fail under real RLS | ⚠️ OPEN | HIGH. Tracked as US-889 (draft); needs ARCHITECT design (`app.current_user` GUC + policy audit); not E2E-covered |
 | Phase 5 payment processor | Blocks 7 stories (US-501–507) | 🚫 BLOCKED | Requires processor selection & API integration |
 | Phase 6 message broker | Blocks 4 stories (US-601–604) | 🚫 BLOCKED | Requires broker selection & infrastructure |
 

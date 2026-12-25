@@ -1,8 +1,8 @@
 # FreightClub: Comprehensive Project Plan
 
-**Last Updated:** 2026-07-23  
+**Last Updated:** 2026-12-25  
 **Maintained By:** Architect & Librarian (Governance-Based SDLC)  
-**Status:** 30/87 stories complete | 60 migrations live | 69.49% backend branch coverage (target: 80%)
+**Status:** 85/147 stories complete | 71 migrations | 69% backend branch coverage (target: 80%) | Admin persona (Super User + Tenant Admins) shipped
 
 ---
 
@@ -27,13 +27,13 @@ FreightClub is a multi-tenant SaaS platform connecting shippers and owner-operat
 | 2 | Notifications & EIA | ✅ Complete | 100% | Email notifications, Notification bell, EIA diesel pricing API | — |
 | 3 | Document Management | ✅ Complete | 100% | S3 storage, BOL generation, Photo uploads, Audit logging | — |
 | 4 | Ratings & Reviews | ✅ Complete | 100% | Bidirectional ratings, Reputation profile, Rating history, Badge | — |
-| 5 | Payment Settlement | 🔄 In Progress | 40% | Load settlement (DONE), Account setup (DONE), Processor integration (PENDING) | Payment processor |
+| 5 | Payment Settlement | 🔄 In Progress | 40% | Load settlement (DONE), Account setup (DONE), Processor integration (PENDING) | Payment processor selection |
 | 6 | In-App Messaging | 📋 Planned | 0% | Message threads, Real-time messaging, Notifications | Message broker |
 | 7a | Carrier Dashboard MVP | ✅ Complete | 100% | Dashboard, Cost profile wizard, Performance metrics, Profile credentials | — |
 | 7 | Carrier & Shipper Mgmt | 🔄 In Progress | 50% | Carrier profiles (DONE), Preferred carriers (DONE), Lane tags (AC-1 DONE, AC-2-5 IN_PROGRESS) | — |
 | 7b | Financial Intelligence | 📋 Planned | 0% | Earnings log, P&L reports, IFTA tracking, Deadhead estimation | — |
 | 8 | Bidding & Matching | 📋 Planned | 0% | Open-to-bids posting, Bid submission, Shipper review | — |
-| 9 | Admin Tools | 📋 Planned | 0% | Admin dashboard, Dispute resolution, Health metrics, ELD integration | — |
+| 9 | Admin Tools | 🔄 In Progress | 70% | Super User dashboard, dispute tools, health metrics (DONE); admin persona 9b/9c, audit log, suspend, impersonation, create user (DONE); Rate benchmarking, scorecard, ELD, docs, insurance, TMS API, recurring loads (PENDING) | — |
 | 10 | Shipper Dashboard | ✅ Complete | 100% | KPI display, Navigation, Layout, Shipment status, Quick actions, Search | — |
 | 11+ | Design System & UX | 🔄 In Progress | 60% | Design tokens (DONE), UI primitives (DONE), Reskins (DONE), Enhancements (PARTIAL) | — |
 
@@ -139,6 +139,8 @@ FreightClub is a multi-tenant SaaS platform connecting shippers and owner-operat
 
 **Status:** Partial complete (3 of 7 stories shipped)
 
+**ID-reuse note:** the Story Map (2026-11-22 reconciliation) lists US-501 and US-502 as pending/in-progress with a later Stripe Connect scope; the items below are the earlier stories that used those IDs. Librarian is renumbering.
+
 **What's Done:**
 - US-501: ✅ Load settlement with 2% platform commission and quick-pay option
 - US-502: ✅ Payment account setup (bank details, ACH verification)
@@ -214,13 +216,15 @@ FreightClub is a multi-tenant SaaS platform connecting shippers and owner-operat
 - US-710: ✅ Carrier public profile view
 - US-713: ✅ Shipper company profile setup (post-registration)
 - US-715: ✅ Shipper dashboard (load summary & management)
-- US-760: ✅ Shipper dashboard home (KPI tiles, quick actions, search, status)
-- US-762: ✅ Carrier search lane extension (origin/destination/equipment filters)
+
+**Ready for Reviewer Re-Audit (per Story Map):**
+- US-760: Shipper dashboard home (KPI tiles, quick actions, search, status)
+- US-762: Carrier search lane extension (origin/destination/equipment filters)
 
 **What's Partial:**
 - US-705: Load board filters (weight, min pay) — AC partially implemented
 - US-706: Load posting validation prompts (shipper) — AC partially implemented
-- US-856: Lane tags on carrier cards — Backend AC-1 DONE, Frontend AC-2-5 IN_PROGRESS
+- US-856: Lane tags on carrier cards — Backend AC-1 DONE, Frontend AC-2–5 not started
 
 **What's Remaining:**
 - US-708: Direct load assignment to carrier — MIGRATION_PENDING
@@ -234,6 +238,8 @@ FreightClub is a multi-tenant SaaS platform connecting shippers and owner-operat
 - Frontend: `CarrierSearchPanel.tsx`, `PreferredCarriersList.tsx`, `ShipperDashboard.tsx`, `ShipperProfileSetup.tsx`
 - Database: `carrier_profiles`, `preferred_carriers`, `shipper_profiles` (with RLS), search indexes on `carrier_lanes`
 - Coverage: 85%+ on completed stories
+
+**Carrier Network Epic (pending):** US-862 (trust & compliance signals, blocked on an FMCSA data source), US-863 (performance metrics), US-864 (functional sorting), US-865 (recent reviews), US-827 (real quote request workflow, needs ARCHITECT discovery). All depend on US-848 (Carrier Network Page, IN_PROGRESS).
 
 **Blockers:** None
 
@@ -273,14 +279,17 @@ FreightClub is a multi-tenant SaaS platform connecting shippers and owner-operat
 
 ---
 
-### Phase 9: Admin & Intelligence Tools (📋 PLANNED, 0%)
+### Phase 9: Admin & Intelligence Tools (🔄 IN PROGRESS, 70%)
 
-**Status:** Not started (10 stories planned)
+**Status:** Admin persona shipped (17 of 24 stories across 9, 9b, 9c done); intelligence and integrations not started
 
-**Planned Deliverables:**
-- US-750: Admin dashboard (users, loads, tenants overview)
-- US-751: Dispute resolution tools (admin panel)
-- US-752: Platform health metrics (real-time)
+**What's Done:**
+- US-750–752: ✅ Super User dashboard, dispute resolution tools, platform health metrics
+- US-874–879 (Phase 9b): ✅ Role model foundation, Shipper/Carrier Admin team & seat management and org settings, zero-admin reconciliation
+- US-880–886 (Phase 9c): ✅ Super User audit log, suspend/reactivate user + force password reset, per-user activity view, platform health webhook alerting, tenant suspend/deactivate, scoped time-boxed impersonation, create user/tenant
+- US-887: ✅ Critical fix: unauthenticated `POST /auth/register` accepted `role=ADMIN`; now restricted, default Super User bootstrap via secrets
+
+**What's Remaining (not started):**
 - US-753: Rate benchmarking tool (shipper-facing)
 - US-754: Carrier scorecard (detailed metrics)
 - US-755: ELD integration for HOS tracking
@@ -364,61 +373,53 @@ All foundational security and operational stories shipped:
 | US-853: Reviewer + testing standards updates | ✅ DONE | Console/network error guard, asset-loading limitation docs |
 | US-854: Per-load diesel fuel cost resolution | ✅ DONE | EIA region resolution per-load, fallback pricing, CI-aware E2E |
 | US-855: Marketing home page & in-page login modal | ✅ DONE | Hero, feature cards, persona split, modal login/signup, deployed |
-| US-856: Lane tags on carrier cards | 🔄 IN_PROGRESS | Backend AC-1 DONE, frontend AC-2-5 IN_PROGRESS |
+| US-856: Lane tags on carrier cards | 🔄 IN_PROGRESS | Backend AC-1 DONE (PR #52), frontend AC-2–5 not started |
 | US-860: Home page CTA simplification & signup modal | ✅ DONE | Removed header CTAs, new SignupModal, persona-aware routing |
+| US-861: Notify carrier on direct load assignment | ✅ DONE | `LoadAssignedToCarrierEvent` + AFTER_COMMIT listener (PR #80) |
+| US-866: Breached-password screening on registration | ✅ DONE | HIBP k-anonymity check, fail-fast in `AuthService.register()` |
+| US-887: Restrict admin self-registration | ✅ DONE | Closed live privilege-escalation hole; P0 |
+| US-888: EIA fuel price background refresh | ✅ DONE | Synchronous request path no longer blocks on slow EIA API (PR #131) |
 
 ---
 
 ## Immediate Next Priorities (Top 5)
 
-### 1. **US-856 Frontend Completion (Lane Tags on Carrier Cards)**
+### 1. **Cross-Tenant WRITE-Side RLS Gap (HIGH, no story yet)**
+**Effort:** ARCHITECT design first, then 3–5 days  
+**Impact:** Production correctness. After US-858 enforced real RLS, the same cross-tenant gap that was fixed on SELECT for `loads` still exists on claim/pickup/delivery/documents/events. It will break in production and is not E2E-covered.  
+**Work:**
+- Draft story, ARCHITECT design for an `app.current_user` session setting and multi-table policy audit
+- Cover `loads`, `claims`, `load_events`, `load_documents` policies
+- Add an E2E spec for trucker claim flow under real RLS
+
+### 2. **Fix the Coverage Gate, Then Close the Gap (69% → 80%)**
+**Effort:** 1 day (gate) + 3–5 days (tests)  
+**Impact:** The JaCoCo `check` goal never runs in the standard Docker protocol (`backend-tester` runs `mvn clean test`, not `mvn verify`), so the 80% hard gate is not actually enforced.  
+**Work:**
+- Switch `docker-compose.test.yml` to `mvn verify` (or run the gate separately)
+- Audit untested service paths, focus on high-complexity methods (CRAP gate wired in CHG-871)
+- Target: all Phase 7 service classes ≥ 80% branch coverage
+
+### 3. **US-856 Frontend Completion (Lane Tags on Carrier Cards)**
 **Effort:** 1–2 days  
-**Impact:** Completes search result UX, enables Phase 7 shipper workflow  
+**Impact:** Completes the carrier search result UX; unblocks the rest of the carrier network epic  
 **Work:**
-- AC-2: Render `lanes` array on `CarrierResultRow` component
-- AC-3: Display lane details (origin, destination, equipment type)
-- AC-4: Sort/filter lanes in result card
-- AC-5: E2E test all persona combinations (shipper searching different regions)
-- Link to ARCH design: `docs/architecture/US-856_Lane_Tags_Design.md`
+- AC-2–AC-5: render `lanes` on the carrier result card, lane details, E2E across personas
+- Confirm remaining US-848 acceptance criteria and close or re-scope it
+- Design: `docs/architecture/US-856_Lane_Tags_Design.md`
 
-### 2. **Backend Test Coverage Phase B (65% → 80% Branch Coverage)**
-**Effort:** 3–5 days  
-**Impact:** Moves from enforced 65% floor to aspirational 80% gate  
-**Work:**
-- Audit untested service paths (currently 69.49%)
-- Focus on high-cyclomatic-complexity methods (target: CC < 10)
-- Add edge-case tests (null inputs, permission denials, concurrent claims)
-- Run full Docker Pre-Test Protocol after each class fix
-- Target: All Phase 7 service classes ≥ 80% branch coverage
+### 4. **Phase 5 Payment Processor Decision (BLOCKED)**
+**Effort:** 3–4 days after a decision  
+**Impact:** Unblocks payments (US-501, 503–505, 507). Note: US-501/US-502 IDs were reused; the Story Map reconciliation (2026-11-22) tracks the renumbering.  
+**Decision Needed:** Stripe Connect (commit 7ed7cf7 already exists) vs. other processor
 
-### 3. **Phase 5 Payment Processor Integration (BLOCKED)**
-**Effort:** 3–4 days (conditional on processor selection)  
-**Impact:** Unblocks all 7 Phase 5 payment stories  
-**Decision Needed:** Stripe vs. ACH vs. other processor?
-**Work:**
-- US-503: Integrate processor API (webhook handling, charge creation)
-- US-504: Dispute resolution workflow (shipper can dispute payment)
-- US-505: Receipt generation (PDF export, email delivery)
-
-### 4. **Phase 7b Financial Intelligence (Earnings Log + Reports)**
+### 5. **Phase 7b Financial Intelligence (Earnings Log + Reports)**
 **Effort:** 5–7 days  
-**Impact:** Truckers see per-load profitability, can export tax summaries  
-**Blocking:** None (Phase 3 POD UI is done)
-**Work:**
-- US-730g: Per-load earnings log endpoint (reuse existing POD/document data)
-- US-732: IFTA mileage tracking (state-by-state breakdown)
-- US-731: P&L report aggregation (weekly/monthly)
-- US-736: Tax summary export
+**Impact:** Truckers see per-load profitability and can export tax summaries  
+**Blocking:** None (POD UI is done)  
+**Work:** US-730g earnings log, US-732 IFTA, US-731 P&L, US-736 tax export. Check US-873 (cost-per-mile calculator) for overlap with US-730a first.
 
-### 5. **Message Broker Infrastructure (BLOCKED — Phase 6)**
-**Effort:** 2–3 days (setup) + 5–7 days (implementation)  
-**Impact:** Unblocks all 4 Phase 6 messaging stories  
-**Decision Needed:** Redis vs. RabbitMQ vs. Kafka?
-**Work:**
-- Provision message broker (local Docker + Cloud Run prod)
-- US-601: Implement message thread service
-- US-602: WebSocket or SSE real-time wiring
-- US-603–604: Badge + notification integration
+**Also parked:** Phase 6 messaging (needs message broker decision), Phase 8 bidding, and the frontend performance stories US-868–872 (US-872 likely conflicts with the shipped login modal).
 
 ---
 
@@ -428,9 +429,9 @@ All foundational security and operational stories shipped:
 
 | Item | Impact | Status | Fix |
 | :--- | :--- | :--- | :--- |
-| Backend coverage below 80% target | Hard gate enforcement | 🔄 IN_PROGRESS | Phase B remediation underway; currently 69.49% |
+| Backend coverage below 80% target | Hard gate enforcement | 🔄 IN_PROGRESS | Currently 69% (last recorded); gate also not executed by `backend-tester` (`mvn clean test`) |
 | E2E test suite debt (`US-E2EDEBT-001`) | 59 tests failing across 22 spec files | 📋 BACKLOG | Pre-existing; surfaced by first-ever CI e2e run; incremental per-story triage |
-| Cross-tenant RLS gap (WRITE-side) | Truckers can see other tenants' OPEN loads (SELECT fixed), can they claim (WRITE)? | ⚠️ OPEN | High-priority tech debt; not E2E-covered yet |
+| Cross-tenant RLS gap (WRITE-side) | SELECT fixed (V20260722_0100); claim/pickup/delivery/documents/events writes by a different tenant will fail under real RLS | ⚠️ OPEN | HIGH. Needs ARCHITECT story (`app.current_user` GUC + policy audit); not E2E-covered |
 | Phase 5 payment processor | Blocks 7 stories (US-501–507) | 🚫 BLOCKED | Requires processor selection & API integration |
 | Phase 6 message broker | Blocks 4 stories (US-601–604) | 🚫 BLOCKED | Requires broker selection & infrastructure |
 

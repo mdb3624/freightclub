@@ -308,4 +308,44 @@ class CarrierCostProfileRepositoryTest {
     var allActive = repository.findAllActiveByTenantId(TENANT_ID);
     assertThat(allActive).hasSize(2);
   }
+
+  // Feature: US-890 (Cost Profile MPG Accepts Any Value Above Zero)
+  // AC-1: any MPG above zero persists; two decimal places are kept
+  // AC-2 (DB backstop): MPG of zero is rejected by the database
+  private CarrierCostProfileEntity profileWithMpg(String mpg) {
+    return CarrierCostProfileEntity.fromDomain(CarrierCostProfile.createNew(
+        TENANT_ID, TRUCKER_ID,
+        new BigDecimal("2500"), new BigDecimal("3.50"), new BigDecimal(mpg),
+        new BigDecimal("0.15"), 10000, new BigDecimal("0.50")));
+  }
+
+  @Test
+  void mpgBelowOldMinimumPersists() {
+    repository.saveAndFlush(profileWithMpg("0.5"));
+    entityManager.clear();
+    assertThat(repository.findAllActiveByTenantId(TENANT_ID))
+        .anySatisfy(p -> assertThat(p.getMilesPerGallon()).isEqualByComparingTo("0.5"));
+  }
+
+  @Test
+  void mpgAboveOldMaximumPersists() {
+    repository.saveAndFlush(profileWithMpg("25"));
+    entityManager.clear();
+    assertThat(repository.findAllActiveByTenantId(TENANT_ID))
+        .anySatisfy(p -> assertThat(p.getMilesPerGallon()).isEqualByComparingTo("25"));
+  }
+
+  @Test
+  void mpgKeepsTwoDecimalPlaces() {
+    repository.saveAndFlush(profileWithMpg("6.55"));
+    entityManager.clear();
+    assertThat(repository.findAllActiveByTenantId(TENANT_ID))
+        .anySatisfy(p -> assertThat(p.getMilesPerGallon()).isEqualByComparingTo("6.55"));
+  }
+
+  @Test
+  void mpgOfZeroIsRejectedByDatabase() {
+    assertThatThrownBy(() -> repository.saveAndFlush(profileWithMpg("0")))
+        .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+  }
 }

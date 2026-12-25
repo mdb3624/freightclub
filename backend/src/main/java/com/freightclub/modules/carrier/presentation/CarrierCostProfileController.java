@@ -4,6 +4,7 @@ import com.freightclub.modules.carrier.application.CarrierCostProfileService;
 import com.freightclub.modules.carrier.application.CostProfileResponse;
 import com.freightclub.modules.carrier.application.CostProfileWizardInput;
 import com.freightclub.modules.carrier.domain.CarrierCostProfile;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -37,7 +38,7 @@ public class CarrierCostProfileController {
 
   @PutMapping
   public ResponseEntity<CostProfileResponse> upsertCostProfile(
-      @AuthenticationPrincipal String truckerId, @RequestBody CostProfileWizardInput request) {
+      @AuthenticationPrincipal String truckerId, @Valid @RequestBody CostProfileWizardInput request) {
     CarrierCostProfile profile = service.upsertWizardProfile(truckerId, request);
     BigDecimal dieselPrice = service.resolveDieselPrice(profile);
     return ResponseEntity.ok(CostProfileResponse.from(profile, dieselPrice));

@@ -1,6 +1,6 @@
 # US-889: Cross-Tenant Write-Side RLS for the Trucker Load Lifecycle
 
-**Status:** READY_FOR_DESIGN (BA Gate 1 APPROVED by Michael, 2026-12-26; awaiting ARCHITECT design)
+**Status:** DESIGN_COMPLETE (BA Gate 1 APPROVED by Michael, 2026-12-26; ARCHITECT design written, awaiting CODER)
 **Type:** BUG_FIX / SECURITY — production-breaking, surfaced as HIGH technical debt by US-858
 **Priority:** P0
 **Phase:** Cross
@@ -137,7 +137,7 @@ Michael approved the recommended defaults for all seven questions:
 
 - **Tier:** A (security / data isolation). ARCHITECT design required; REVIEWER must check RLS policies and the no-new-exposure negative cases explicitly.
 - **Gate 1 (BA):** ✅ APPROVED by Michael, 2026-12-26 (AC-1 to AC-6 incl. AC-2b and AC-2c; decisions above).
-- **Gate 2 (ARCHITECT):** design doc `docs/architecture/US-889_Cross_Tenant_Write_RLS_Design.md` (to be written).
+- **Gate 2 (ARCHITECT):** DONE. Design doc `docs/architecture/US-889_Cross_Tenant_Write_RLS_Design.md`. Adds invoices and bol_attestations to scope (same failure), a column-guard trigger, and a conditional unique index for BR-7.
 - **Gate 3 (REVIEWER):** RLS audit, coverage (≥ 80% branch on touched classes), Console/Network guard on the new E2E.
 - **Traceability:** Flyway migration `V2026MMDD_HHmm__Trucker_Cross_Tenant_Write_Policies.sql` (to be named at CODER stage). Related: US-857, US-858, `.claude/learnings.md` debt entry (mark RESOLVED on close).
 - **Process tie-in:** also fix or consciously defer the open MEDIUM debt that `backend-tester` runs `mvn clean test`, so JaCoCo's 80% gate never executes. Keep that as a separate story unless ARCHITECT folds it in.
@@ -147,3 +147,7 @@ Michael approved the recommended defaults for all seven questions:
 | UI Field | API Param | DB Column | Type | Required |
 |---|---|---|---|---|
 | N/A — no UI or endpoint change | N/A | N/A (policy-only; possible `app.current_user` session setting, not a column) | N/A | N/A |
+
+## Files in Scope
+
+See the "Files in Scope" section of the design doc (`docs/architecture/US-889_Cross_Tenant_Write_RLS_Design.md`).

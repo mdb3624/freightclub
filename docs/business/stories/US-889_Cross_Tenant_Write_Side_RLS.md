@@ -1,12 +1,12 @@
 # US-889: Cross-Tenant Write-Side RLS for the Trucker Load Lifecycle
 
-**Status:** DRAFT (awaiting BA Gate 1 approval)
+**Status:** READY_FOR_DESIGN (BA Gate 1 APPROVED by Michael, 2026-12-26; awaiting ARCHITECT design)
 **Type:** BUG_FIX / SECURITY — production-breaking, surfaced as HIGH technical debt by US-858
 **Priority:** P0
 **Phase:** Cross
 **Persona:** Trucker (primary), Shipper (must not regress)
 **Depends On:** US-858 (DONE)
-**Jira:** — (to be created at Gate 1)
+**Jira:** — (to be created and mapped when the Jira MCP reconnects)
 **Scope flag:** `FULL_STACK_SCHEMA` (new Flyway migration, backend session-context change, new E2E coverage; no new UI)
 **Origin:** `.claude/learnings.md` Technical Debt Ledger, HIGH, 2026-07-22 (US-858). Header comment in `V20260722_0100__Loads_Marketplace_Select_Visibility.sql` flags the same gap.
 
@@ -43,6 +43,8 @@ This was masked from the start by the blanket `BYPASSRLS` grant (`V20260603_1000
 - BR-4: A trucker may **not** read or write rows for loads they are not assigned to (unless `OPEN` and read-only on `loads`). No new cross-tenant exposure.
 - BR-5: Unbound or missing session context fails closed (no rows, no writes), matching the `TenantContextHolder` behavior from US-858 AC-4.
 - BR-6: No restoration of `BYPASSRLS`, and no widening of any role grant.
+- BR-8 (Gate 1, Q2): After assignment a trucker keeps **read** access to the load, its events and its documents permanently (earnings history, US-730g, US-736 tax export). **Write** access (status changes, uploads, events) exists only while the load is `CLAIMED` or `IN_TRANSIT`.
+- BR-9 (Gate 1, Q3): "Assigned" read access covers every document attached to that load and its events, and nothing from the shipper's other loads.
 - BR-7: A trucker can hold only **one active load** at a time (status `CLAIMED` or `IN_TRANSIT`). This is existing behavior in `LoadService#claimLoad` and must keep working once RLS is fixed: the active-load check reads the trucker's own loads, which belong to shipper tenants, so it depends on BR-1 to see them.
 
 ## Acceptance Criteria (Gherkin)
@@ -69,6 +71,12 @@ AC-2b: One active load at a time
   And the second load stays OPEN
   And once T's load is DELIVERED, T can claim again
 
+AC-2c: Read access survives delivery (BR-8)
+  Given T's load L is DELIVERED (or later SETTLED)
+  When T fetches L, its events and its documents
+  Then all are returned
+  And T cannot upload documents, write events or change L's status
+
 AC-3: Shipper tenant is unaffected
   Given S owns L and T has claimed it
   When S fetches L, its events, its documents and its claim
@@ -92,9 +100,23 @@ AC-6: The full lifecycle is covered end to end against the real backend
 
 ## Out of Scope
 
-- Payment/invoice tables (`createInvoice` runs in `markDelivered`). The ARCHITECT policy audit must **list** every table touched by the trucker lifecycle and confirm each, but fixing tables beyond the four above becomes a follow-up story unless the audit shows delivery still fails.
+- Payment/invoice tables (`createInvoice` runs in `markDelivered`, inside a try/catch that logs and continues). **Gate 1, Q4:** the ARCHITECT audit must check invoice creation, trucker ratings of the shipper, and direct assignment (US-708) for the same cross-tenant failure. Fix them here only if they fail the same way; otherwise file follow-ups. Specifically confirm whether a delivery under real RLS silently produces no invoice.
 - Direct load assignment (`LoadAssignmentService`) and ratings tables: audit only, same rule.
 - Any UI change.
+
+## Gate 1 Decisions (2026-12-26)
+
+Michael approved the recommended defaults for all seven questions:
+
+| # | Question | Decision |
+|---|---|---|
+| Q1 | Urgency | Stays P0. Reproduce the failure first with failing tests. If production truckers are already blocked, treat as a hotfix. (No claim attempts appear in the last 3 days of production logs, so current impact is unknown.) |
+| Q2 | Access after delivery | Permanent read, write only while CLAIMED or IN_TRANSIT (BR-8, AC-2c) |
+| Q3 | Documents visible | All documents and events of the assigned load, nothing from other loads (BR-9) |
+| Q4 | Invoices, ratings, direct assignment | Audit required; fix here only if they fail the same way, else follow-up stories |
+| Q5 | One-active-load race | Test whether it reproduces; ARCHITECT decides the fix (likely a partial unique index on active loads per trucker) |
+| Q6 | Shipper visibility | Unchanged; AC-3 is the guard |
+| Q7 | Coverage-gate fix (`mvn clean test` vs `verify`) | Kept as a separate story |
 
 ## Open Questions for ARCHITECT
 
@@ -114,7 +136,7 @@ AC-6: The full lifecycle is covered end to end against the real backend
 ## Governance
 
 - **Tier:** A (security / data isolation). ARCHITECT design required; REVIEWER must check RLS policies and the no-new-exposure negative cases explicitly.
-- **Gate 1 (BA):** pending Michael's approval of AC-1 to AC-6 (incl. AC-2b).
+- **Gate 1 (BA):** ✅ APPROVED by Michael, 2026-12-26 (AC-1 to AC-6 incl. AC-2b and AC-2c; decisions above).
 - **Gate 2 (ARCHITECT):** design doc `docs/architecture/US-889_Cross_Tenant_Write_RLS_Design.md` (to be written).
 - **Gate 3 (REVIEWER):** RLS audit, coverage (≥ 80% branch on touched classes), Console/Network guard on the new E2E.
 - **Traceability:** Flyway migration `V2026MMDD_HHmm__Trucker_Cross_Tenant_Write_Policies.sql` (to be named at CODER stage). Related: US-857, US-858, `.claude/learnings.md` debt entry (mark RESOLVED on close).

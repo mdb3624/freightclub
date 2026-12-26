@@ -50,7 +50,7 @@ Write-Host ""
 # DEFAULT_SUPER_USER_EMAIL/PASSWORD (US-887, 2026-09-04) feed DefaultSuperUserBootstrapRunner —
 # optional (the runner no-ops if either is blank) and idempotent (no-ops once any ADMIN account
 # already exists), so it's safe to leave these bound on every future deploy indefinitely.
-$SecretRefs = "DB_URL=DB_URL:latest,DB_USERNAME=DB_USERNAME:latest,DB_PASSWORD=DB_PASSWORD:latest,APP_JWT_SECRET=APP_JWT_SECRET:latest,JWT_SECRET=APP_JWT_SECRET:latest,FLYWAY_DB_USERNAME=FLYWAY_DB_USERNAME:latest,FLYWAY_DB_PASSWORD=FLYWAY_DB_PASSWORD:latest,DB_LOGIN_USER=DB_LOGIN_USER:latest,DB_LOGIN_PASSWORD=DB_LOGIN_PASSWORD:latest,DB_SUPER_USER_READ_USER=DB_SUPER_USER_READ_USER:latest,DB_SUPER_USER_READ_PASSWORD=DB_SUPER_USER_READ_PASSWORD:latest,DEFAULT_SUPER_USER_EMAIL=DEFAULT_SUPER_USER_EMAIL:latest,DEFAULT_SUPER_USER_PASSWORD=DEFAULT_SUPER_USER_PASSWORD:latest"
+$SecretRefs = "DB_URL=DB_URL:latest,DB_USERNAME=DB_USERNAME:latest,DB_PASSWORD=DB_PASSWORD:latest,APP_JWT_SECRET=APP_JWT_SECRET:latest,JWT_SECRET=APP_JWT_SECRET:latest,FLYWAY_DB_USERNAME=FLYWAY_DB_USERNAME:latest,FLYWAY_DB_PASSWORD=FLYWAY_DB_PASSWORD:latest,DB_LOGIN_USER=DB_LOGIN_USER:latest,DB_LOGIN_PASSWORD=DB_LOGIN_PASSWORD:latest,DB_SUPER_USER_READ_USER=DB_SUPER_USER_READ_USER:latest,DB_SUPER_USER_READ_PASSWORD=DB_SUPER_USER_READ_PASSWORD:latest,DEFAULT_SUPER_USER_EMAIL=DEFAULT_SUPER_USER_EMAIL:latest,DEFAULT_SUPER_USER_PASSWORD=DEFAULT_SUPER_USER_PASSWORD:latest,EIA_API_KEY=EIA_API_KEY:latest"
 
 $BackendUrl = "freightclub-backend-5gecbdg27a-uc.a.run.app"
 $BackendUrlAlt = "freightclub-backend-404925591110.us-central1.run.app"
@@ -61,6 +61,7 @@ $FrontendUrlAlt = "freightclub-frontend-404925591110.us-central1.run.app"
 # (a bare --set-env-vars with comma-joined origins silently corrupts the value)
 $BackendEnvVarsContent = @"
 SPRING_PROFILES_ACTIVE: prod
+EIA_ENABLED: "true"
 CORS_ALLOWED_ORIGINS: https://freightclub.app,https://mdbfreightclub.com,https://$FrontendUrl,https://$FrontendUrlAlt
 "@
 $BackendEnvVarsFile = "$env:TEMP\freightclub-backend-env.txt"

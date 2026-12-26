@@ -1,7 +1,10 @@
 package com.freightclub.infrastructure.persistence;
 
+import com.freightclub.domain.Claim;
+import com.freightclub.domain.ClaimStatus;
 import com.freightclub.domain.EquipmentType;
 import com.freightclub.domain.Load;
+import com.freightclub.domain.LoadEvent;
 import com.freightclub.domain.LoadStatus;
 import com.freightclub.domain.PayRateType;
 import com.freightclub.domain.Tenant;
@@ -9,6 +12,7 @@ import com.freightclub.domain.User;
 import com.freightclub.domain.UserRole;
 import com.freightclub.exception.LoadNotClaimableException;
 import com.freightclub.modules.payment.infrastructure.InvoiceRepository;
+import com.freightclub.repository.ClaimRepository;
 import com.freightclub.repository.LoadEventRepository;
 import com.freightclub.repository.LoadRepository;
 import com.freightclub.repository.TenantRepository;
@@ -56,6 +60,7 @@ class TruckerLifecycleRlsTest {
     @Autowired private DocumentService documentService;
     @Autowired private LoadRepository loadRepository;
     @Autowired private LoadEventRepository loadEventRepository;
+    @Autowired private ClaimRepository claimRepository;
     @Autowired private InvoiceRepository invoiceRepository;
     @Autowired private TenantRepository tenantRepository;
     @Autowired private UserRepository userRepository;
@@ -298,10 +303,30 @@ class TruckerLifecycleRlsTest {
 
     // ---------------------------------------------------------------- helpers
 
+    /**
+     * A load already CLAIMED by {@code trucker}, written as the shipper (the one actor allowed
+     * to write these rows today) so the guard tests do not depend on the claim path under test.
+     */
     private Load claimedLoad() {
         Load load = givenOpenLoad();
-        asTrucker();
-        loadService.claimLoad(load.getId(), trucker.userId);
+        asShipper();
+        load.setStatus(LoadStatus.CLAIMED);
+        load.setTruckerId(trucker.userId);
+        loadRepository.saveAndFlush(load);
+
+        Claim claim = new Claim();
+        claim.setTenantId(load.getTenantId());
+        claim.setLoadId(load.getId());
+        claim.setTruckerId(trucker.userId);
+        claim.setStatus(ClaimStatus.ACTIVE);
+        claimRepository.saveAndFlush(claim);
+
+        LoadEvent event = new LoadEvent();
+        event.setTenantId(load.getTenantId());
+        event.setLoadId(load.getId());
+        event.setActorId(trucker.userId);
+        event.setEventType("CLAIMED");
+        loadEventRepository.saveAndFlush(event);
         return load;
     }
 

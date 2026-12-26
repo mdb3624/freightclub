@@ -1,24 +1,58 @@
 name: CI
 
+# Docs-only changes used to be skipped with `paths-ignore`. That left the required status
+# checks ("Backend — Build & Test", "Frontend — Lint, Test & Build") never reporting, so
+# branch protection blocked every docs-only PR (admins included). Instead the workflow always
+# runs, a cheap `changes` job decides whether code changed, and the build jobs are skipped with
+# a job-level `if`. A job skipped that way reports "Skipped", which satisfies a required check.
+# Same ignore list as before: *.md, docs/**, handoff/**, .gitignore.
+# Fail-closed: if the `changes` job itself fails, the build jobs run.
 on:
   push:
     branches: ["**"]
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
-      - "handoff/**"
-      - ".gitignore"
   pull_request:
     branches: ["**"]
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
-      - "handoff/**"
-      - ".gitignore"
 
 jobs:
+  changes:
+    name: Detect code changes
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "pull_request" ]; then base="$PR_BASE"; else base="$PUSH_BEFORE"; fi
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "No usable base commit; treating as a code change."
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$EVENT" = "pull_request" ]; then range="$base...HEAD"; else range="$base..HEAD"; fi
+          code=false
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            case "$f" in
+              *.md|docs/*|handoff/*|.gitignore) ;;
+              *) code=true; echo "code change: $f" ;;
+            esac
+          done < <(git diff --name-only "$range")
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "code=$code"
+
   backend:
     name: Backend — Build & Test
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
 
     services:
@@ -89,6 +123,8 @@ jobs:
 
   frontend:
     name: Frontend — Lint, Test & Build
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
 
     steps:

@@ -5,7 +5,7 @@ export const WeeksWorkedEnum = z.enum(['44', '46', '48', '50', '52'])
 
 export const costProfileWizardSchema = z.object({
   dieselRegion: DieselRegionEnum,
-  milesPerGallon: z.number().min(1, 'MPG must be positive'),
+  milesPerGallon: z.number().gt(0, 'MPG must be greater than 0'),
   additionalCostPerMile: z.number().min(0, 'Must be 0 or more'),
   truckPaymentMonthly: z.number().min(0, 'Must be 0 or more'),
   insuranceMonthly: z.number().min(0, 'Must be 0 or more'),

@@ -171,9 +171,7 @@ class TruckerLifecycleRlsTest {
 
     @Test
     void ac3_shipperSeesItsOwnLoadEventsAndClaimAfterTruckerClaims() {
-        Load load = givenOpenLoad();
-        asTrucker();
-        loadService.claimLoad(load.getId(), trucker.userId);
+        Load load = claimedLoad();
 
         asShipper();
         assertThat(loadRepository.findByIdAndDeletedAtIsNull(load.getId())).isPresent();

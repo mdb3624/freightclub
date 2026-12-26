@@ -1,6 +1,6 @@
 # US-890: Cost Profile MPG Accepts Any Value Above Zero
 
-**Status:** IN_PROGRESS (BA Gate 1: decision given directly by Michael in chat, 2026-12-25)
+**Status:** DONE (deployed to production 2026-12-26; PR #139, `311dab97`; backend rev `freightclub-backend-00091-c57`, frontend rev `freightclub-frontend-00063-8c7`). BA Gate 1: decision given directly by Michael in chat, 2026-12-25. Open follow-up: authenticated live check of MPG 0.5 / 25 (saves) and 0 (400).
 **Type:** BUG_FIX (production 500) + AC change to shipped US-730a-v2
 **Scope flag:** `FULL_STACK_SCHEMA` (schema + backend validation + frontend schema; no new UI)
 **Persona:** Trucker (owner-operator)

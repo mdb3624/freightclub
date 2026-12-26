@@ -123,7 +123,7 @@ jobs:
 
   e2e:
     name: E2E Tests — Playwright
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [backend, frontend]
     # Guardrail against a hung/misbehaving E2E run consuming the GitHub Actions
     # default 360-minute job timeout. The ~2-minute claim this comment

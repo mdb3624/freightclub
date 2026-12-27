@@ -287,7 +287,7 @@ class DocumentServiceTest {
         void shouldListDocumentsByLoadId() {
             Load load = buildLoad(LoadStatus.IN_TRANSIT);
             load.setShipperId("shipper-1");
-            when(loadRepository.findByIdAndTenantIdAndDeletedAtIsNull(LOAD_ID, TENANT_ID))
+            when(loadRepository.findByIdAndDeletedAtIsNull(LOAD_ID))
                     .thenReturn(Optional.of(load));
 
             LoadDocument doc1 = new LoadDocument();
@@ -392,9 +392,9 @@ class DocumentServiceTest {
     class RequireAccessToLoad {
 
         @Test
-        @DisplayName("throws LoadNotFoundException when load not found by tenant")
+        @DisplayName("throws LoadNotFoundException when load not visible to the caller")
         void throwsWhenLoadNotFoundForTenant() {
-            when(loadRepository.findByIdAndTenantIdAndDeletedAtIsNull(LOAD_ID, TENANT_ID))
+            when(loadRepository.findByIdAndDeletedAtIsNull(LOAD_ID))
                     .thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> documentService.getLoadDocuments(LOAD_ID, TRUCKER_ID))
@@ -407,7 +407,7 @@ class DocumentServiceTest {
             Load load = buildLoad(LoadStatus.IN_TRANSIT);
             load.setShipperId("shipper-1");
             // truckerId is already TRUCKER_ID from buildLoad; pass a different requester
-            when(loadRepository.findByIdAndTenantIdAndDeletedAtIsNull(LOAD_ID, TENANT_ID))
+            when(loadRepository.findByIdAndDeletedAtIsNull(LOAD_ID))
                     .thenReturn(Optional.of(load));
 
             assertThatThrownBy(() -> documentService.getLoadDocuments(LOAD_ID, "unauthorized-user"))
@@ -419,7 +419,7 @@ class DocumentServiceTest {
         void shipperCanAccessLoadDocuments() {
             Load load = buildLoad(LoadStatus.IN_TRANSIT);
             load.setShipperId("shipper-1");
-            when(loadRepository.findByIdAndTenantIdAndDeletedAtIsNull(LOAD_ID, TENANT_ID))
+            when(loadRepository.findByIdAndDeletedAtIsNull(LOAD_ID))
                     .thenReturn(Optional.of(load));
             when(documentRepository.findByLoadIdAndDeletedAtIsNull(LOAD_ID))
                     .thenReturn(List.of());
@@ -565,7 +565,7 @@ class DocumentServiceTest {
             doc.setDocumentType(DocumentType.ISSUE_PHOTO);
 
             when(documentRepository.findById("doc-1")).thenReturn(Optional.of(doc));
-            when(loadRepository.findByIdAndTenantIdAndDeletedAtIsNull(LOAD_ID, TENANT_ID))
+            when(loadRepository.findByIdAndDeletedAtIsNull(LOAD_ID))
                     .thenReturn(Optional.of(load));
 
             DocumentService.DocumentContent content =
@@ -592,7 +592,7 @@ class DocumentServiceTest {
             doc.setDocumentType(DocumentType.ISSUE_PHOTO);
 
             when(documentRepository.findById("doc-2")).thenReturn(Optional.of(doc));
-            when(loadRepository.findByIdAndTenantIdAndDeletedAtIsNull(LOAD_ID, TENANT_ID))
+            when(loadRepository.findByIdAndDeletedAtIsNull(LOAD_ID))
                     .thenReturn(Optional.of(load));
 
             DocumentService.DocumentContent content =
@@ -617,7 +617,7 @@ class DocumentServiceTest {
             doc.setDocumentType(DocumentType.BOL_PHOTO);
 
             when(documentRepository.findById("doc-3")).thenReturn(Optional.of(doc));
-            when(loadRepository.findByIdAndTenantIdAndDeletedAtIsNull(LOAD_ID, TENANT_ID))
+            when(loadRepository.findByIdAndDeletedAtIsNull(LOAD_ID))
                     .thenReturn(Optional.of(load));
             when(storageService.retrieve("storage/bol.jpg")).thenReturn(new byte[]{1, 2, 3});
 
@@ -773,7 +773,7 @@ class DocumentServiceTest {
             load.setTruckerId(null);
 
             User shipper = new User();
-            when(loadRepository.findByIdAndTenantIdAndDeletedAtIsNull(LOAD_ID, TENANT_ID))
+            when(loadRepository.findByIdAndDeletedAtIsNull(LOAD_ID))
                     .thenReturn(Optional.of(load));
             when(userRepository.findById("shipper-1")).thenReturn(Optional.of(shipper));
             when(documentRepository.findByLoadIdAndDeletedAtIsNull(LOAD_ID)).thenReturn(List.of());
@@ -795,7 +795,7 @@ class DocumentServiceTest {
 
             User shipper = new User();
             User trucker = new User();
-            when(loadRepository.findByIdAndTenantIdAndDeletedAtIsNull(LOAD_ID, TENANT_ID))
+            when(loadRepository.findByIdAndDeletedAtIsNull(LOAD_ID))
                     .thenReturn(Optional.of(load));
             when(userRepository.findById("shipper-1")).thenReturn(Optional.of(shipper));
             when(userRepository.findById(TRUCKER_ID)).thenReturn(Optional.of(trucker));

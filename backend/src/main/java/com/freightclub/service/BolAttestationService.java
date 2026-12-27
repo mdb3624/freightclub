@@ -50,10 +50,10 @@ public class BolAttestationService {
 
         lockGeneratedBol(loadId, truckerId);
 
-        BolAttestation saved = attestationRepository.save(attestation);
-        auditService.logEvent(saved.getId(), truckerId, "CREATED",
-                Map.of("type", "BOL_ATTESTATION", "hasException", exceptionNotes != null));
-        return saved;
+        // US-889: no audit row keyed on the attestation id. document_audit_log.document_id has a
+        // foreign key to load_documents, so that call violated it on every pickup. The attestation
+        // row itself records who and when; the locked BOL document keeps its own LOCKED audit event.
+        return attestationRepository.save(attestation);
     }
 
     private String storeExceptionPhoto(String loadId, String tenantId, String truckerId, MultipartFile photo) {

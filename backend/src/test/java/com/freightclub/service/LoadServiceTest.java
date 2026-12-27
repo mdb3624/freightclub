@@ -604,7 +604,7 @@ class LoadServiceTest {
             Load load = buildLoad(LoadStatus.OPEN);
             when(loadRepository.findByIdAndDeletedAtIsNullForUpdate(LOAD_ID))
                     .thenReturn(Optional.of(load));
-            when(loadRepository.save(any())).thenReturn(load);
+            when(loadRepository.saveAndFlush(any())).thenReturn(load);
 
             loadService.claimLoad(LOAD_ID, TRUCKER_ID);
 

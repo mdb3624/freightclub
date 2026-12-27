@@ -228,3 +228,20 @@ docs/architecture/US-889_Cross_Tenant_Write_RLS_Design.md
 - **To REVIEWER (pre-check, optional):** policy table, column-guard trigger, the "no swallow" migration rule.
 - **To CODER:** load `docs/roles/CODER.md` and run its Input Acceptance Gate first. Scope is `FULL_STACK_SCHEMA` with no UI, so no HFD artifact is required (no frontend file other than one E2E spec).
 - **Open for Michael:** (1) approve keeping the column-guard trigger in scope; (2) run the duplicate-active-load query against production before the CODER stage merges.
+
+---
+
+## Implementation addendum (CODER findings, CI-confirmed)
+
+Confirmed or corrected while building. Evidence: PR #144 CI runs.
+
+| # | Result |
+|---|---|
+| F1 to F3 | Confirmed as designed. |
+| F2 (INSERT before UPDATE) | Confirmed in principle; fixed with `saveAndFlush` in `claimLoad` and a `flush()` after the DELIVERED event in `markDelivered` (event must be written while IN_TRANSIT, invoice only once the row is DELIVERED; one flush orders both). |
+| First failure was different | Before any policy change the claim failed with `LoadNotFound`, not an RLS violation: `SELECT ... FOR UPDATE` also applies the loads UPDATE policy, so the OPEN row was hidden. Covered by the `OPEN AND trucker_id IS NULL` branch. |
+| F9 (new) | Pickup locks the shipper-generated BOL (`BolAttestationService#lockGeneratedBol`), an UPDATE on `load_documents`. Added a narrow trucker UPDATE policy: assigned and active, `BOL_GENERATED` only, unlocked to locked. |
+| F10 (new, not RLS) | Pickup logged an audit event with the attestation id as `document_audit_log.document_id`, which has a foreign key to `load_documents`. That violated the FK on **every** pickup, independent of RLS. Mocked tests hid it. The call was removed; the attestation row and the BOL's own LOCKED audit event record the fact. |
+| Column guard trigger | Fires only when a user context is present and the row belongs to another tenant, so migrations, the owner role and system jobs are unaffected. |
+| One active load | The race reproduced in round 0 of CI before the index. Index lives in its own migration `V20261227_1100` so it can fail or be reverted independently. |
+| F8 ratings, F7 `load_assignments` | Not touched. Ratings write path not traced; F7 remains a follow-up story. |

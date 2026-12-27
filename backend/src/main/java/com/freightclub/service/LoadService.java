@@ -267,11 +267,24 @@ public class LoadService {
         // US-889: flush the assignment before the claim/event rows. Hibernate runs INSERTs ahead
         // of UPDATEs, and the child-table policies only admit a trucker once the load row
         // already names them.
-        Load saved = loadRepository.saveAndFlush(load);
+        Load saved = saveAssignment(load);
         recordClaim(saved, truckerId);
         writeEvent(saved, "CLAIMED", truckerId);
         eventPublisher.publishEvent(new LoadClaimedEvent(saved, truckerId));
         return buildResponse(saved);
+    }
+
+    // BR-7: the unique index uq_loads_one_active_per_trucker is the authority when two claims
+    // by one trucker race past the up-front check above.
+    private Load saveAssignment(Load load) {
+        try {
+            return loadRepository.saveAndFlush(load);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            if (String.valueOf(e.getMostSpecificCause().getMessage()).contains("uq_loads_one_active_per_trucker")) {
+                throw new LoadNotClaimableException("You already have an active load. Deliver it before claiming another.");
+            }
+            throw e;
+        }
     }
 
     public LoadResponse markPickedUp(String id, String truckerId, String exceptionNotes, MultipartFile exceptionPhoto) {

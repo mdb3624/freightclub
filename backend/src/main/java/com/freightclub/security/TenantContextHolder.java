@@ -125,6 +125,8 @@ public final class TenantContextHolder {
             throw new IllegalArgumentException("user_id cannot be null or blank");
         }
         USER_ID.set(userId);
+        runOnActiveTransactionConnection(
+                "SET LOCAL app.current_user_id = '" + userId.replace("'", "''") + "'");
     }
 
     /**
@@ -152,6 +154,7 @@ public final class TenantContextHolder {
         USER_ID.remove();
         try {
             runOnActiveTransactionConnection("RESET app.current_tenant");
+            runOnActiveTransactionConnection("RESET app.current_user_id");
         } catch (RuntimeException e) {
             // clear() is documented as safe to call unconditionally in a finally block — if the
             // transaction is already broken (e.g. a prior statement failed and Postgres put it

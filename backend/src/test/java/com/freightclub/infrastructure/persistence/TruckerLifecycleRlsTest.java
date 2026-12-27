@@ -2,8 +2,10 @@ package com.freightclub.infrastructure.persistence;
 
 import com.freightclub.domain.Claim;
 import com.freightclub.domain.ClaimStatus;
+import com.freightclub.domain.DocumentType;
 import com.freightclub.domain.EquipmentType;
 import com.freightclub.domain.Load;
+import com.freightclub.domain.LoadDocument;
 import com.freightclub.domain.LoadEvent;
 import com.freightclub.domain.LoadStatus;
 import com.freightclub.domain.PayRateType;
@@ -13,6 +15,7 @@ import com.freightclub.domain.UserRole;
 import com.freightclub.exception.LoadNotClaimableException;
 import com.freightclub.modules.payment.infrastructure.InvoiceRepository;
 import com.freightclub.repository.ClaimRepository;
+import com.freightclub.repository.DocumentRepository;
 import com.freightclub.repository.LoadEventRepository;
 import com.freightclub.repository.LoadRepository;
 import com.freightclub.repository.TenantRepository;
@@ -61,6 +64,7 @@ class TruckerLifecycleRlsTest {
     @Autowired private LoadRepository loadRepository;
     @Autowired private LoadEventRepository loadEventRepository;
     @Autowired private ClaimRepository claimRepository;
+    @Autowired private DocumentRepository documentRepository;
     @Autowired private InvoiceRepository invoiceRepository;
     @Autowired private TenantRepository tenantRepository;
     @Autowired private UserRepository userRepository;
@@ -352,7 +356,21 @@ class TruckerLifecycleRlsTest {
         load.setEquipmentType(EquipmentType.DRY_VAN);
         load.setPayRate(BigDecimal.valueOf(2000));
         load.setPayRateType(PayRateType.FLAT_RATE);
-        return loadRepository.saveAndFlush(load);
+        Load saved = loadRepository.saveAndFlush(load);
+
+        // The platform-generated BOL exists from publish time; pickup locks it (design F9).
+        LoadDocument bol = new LoadDocument();
+        bol.setTenantId(shipper.tenantId);
+        bol.setLoadId(saved.getId());
+        bol.setUploadedBy(shipper.userId);
+        bol.setDocumentType(DocumentType.BOL_GENERATED);
+        bol.setStorageKey("test/" + saved.getId() + "/bol.pdf");
+        bol.setFileUrl("test/" + saved.getId() + "/bol.pdf");
+        bol.setOriginalFilename("bill-of-lading.pdf");
+        bol.setContentType("application/pdf");
+        bol.setFileSizeBytes(10L);
+        documentRepository.saveAndFlush(bol);
+        return saved;
     }
 
     private void ensureActors() {

@@ -264,7 +264,10 @@ public class LoadService {
         }
         load.setStatus(LoadStatus.CLAIMED);
         load.setTruckerId(truckerId);
-        Load saved = loadRepository.save(load);
+        // US-889: flush the assignment before the claim/event rows. Hibernate runs INSERTs ahead
+        // of UPDATEs, and the child-table policies only admit a trucker once the load row
+        // already names them.
+        Load saved = loadRepository.saveAndFlush(load);
         recordClaim(saved, truckerId);
         writeEvent(saved, "CLAIMED", truckerId);
         eventPublisher.publishEvent(new LoadClaimedEvent(saved, truckerId));
@@ -302,6 +305,9 @@ public class LoadService {
         load.setDeliveredAt(LocalDateTime.now());
         Load saved = loadRepository.save(load);
         writeEvent(saved, "DELIVERED", truckerId);
+        // US-889: the event must be written while the load is still IN_TRANSIT, and the invoice
+        // only once the row is DELIVERED. One flush orders both (INSERTs, then the UPDATE).
+        loadRepository.flush();
         eventPublisher.publishEvent(new LoadDeliveredEvent(saved, truckerId));
 
         // Auto-create a PENDING invoice for payment collection

@@ -151,8 +151,8 @@ class TruckerLifecycleRlsTest {
         assertThat(loadRepository.findByIdAndDeletedAtIsNull(load.getId())).isPresent();
         assertThat(loadEventRepository.findByLoadIdOrderByCreatedAtAsc(load.getId())).isNotEmpty();
         assertThat(documentService.getLoadDocuments(load.getId(), trucker.userId))
-                .as("BR-8/BR-9: documents of the assigned load stay readable after delivery")
-                .hasSize(2);
+                .as("BR-8/BR-9: all documents of the assigned load stay readable after delivery (generated BOL + BOL photo + POD photo)")
+                .hasSize(3);
     }
 
     @Test

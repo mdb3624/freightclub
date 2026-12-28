@@ -12,17 +12,22 @@ import com.freightclub.domain.PayRateType;
 import com.freightclub.domain.Tenant;
 import com.freightclub.domain.User;
 import com.freightclub.domain.UserRole;
+import com.freightclub.dto.CreateRatingRequest;
 import com.freightclub.exception.LoadNotClaimableException;
+import com.freightclub.exception.LoadNotFoundException;
+import com.freightclub.exception.RatingNotAllowedException;
 import com.freightclub.modules.payment.infrastructure.InvoiceRepository;
 import com.freightclub.repository.ClaimRepository;
 import com.freightclub.repository.DocumentRepository;
 import com.freightclub.repository.LoadEventRepository;
 import com.freightclub.repository.LoadRepository;
+import com.freightclub.repository.RatingRepository;
 import com.freightclub.repository.TenantRepository;
 import com.freightclub.repository.UserRepository;
 import com.freightclub.security.TenantContextHolder;
 import com.freightclub.service.DocumentService;
 import com.freightclub.service.LoadService;
+import com.freightclub.service.RatingService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -68,6 +73,8 @@ class TruckerLifecycleRlsTest {
     @Autowired private InvoiceRepository invoiceRepository;
     @Autowired private TenantRepository tenantRepository;
     @Autowired private UserRepository userRepository;
+    @Autowired private RatingService ratingService;
+    @Autowired private RatingRepository ratingRepository;
     @Autowired private JdbcTemplate jdbc;
 
     private Actor shipper;
@@ -303,6 +310,87 @@ class TruckerLifecycleRlsTest {
         assertThat(count("load_events", load.getId())).isZero();
     }
 
+    // ---------------------------------------------------------------- AC-7 (ratings, design F8)
+
+    @Test
+    void ac7_truckerCanRateShipperAfterDelivery() {
+        Load load = deliveredLoad();
+
+        asTrucker();
+        ratingService.rateShipper(load.getId(), trucker.userId, new CreateRatingRequest(5, "Smooth load"));
+
+        asTrucker();
+        assertThat(ratingService.getMyRatingForLoad(load.getId(), trucker.userId))
+                .as("the trucker can read back the rating they wrote")
+                .isPresent();
+        asShipper();
+        assertThat(ratingRepository.findByLoadIdAndReviewerId(load.getId(), trucker.userId))
+                .as("the shipper sees the rating (it carries the shipper tenant)")
+                .isPresent();
+    }
+
+    @Test
+    void ac7_truckerCannotRateBeforeDelivery() {
+        Load load = claimedLoad();
+
+        asTrucker();
+        assertThatThrownBy(() -> ratingService.rateShipper(load.getId(), trucker.userId, new CreateRatingRequest(4, null)))
+                .isInstanceOf(RatingNotAllowedException.class);
+    }
+
+    @Test
+    void ac7_unassignedTruckerCannotRateTheShipper() {
+        Load load = deliveredLoad();
+
+        asOtherTrucker();
+        assertThatThrownBy(() -> ratingService.rateShipper(load.getId(), otherTrucker.userId, new CreateRatingRequest(1, null)))
+                .isInstanceOf(LoadNotFoundException.class);
+    }
+
+    @Test
+    void ac7_truckerCannotInsertRatingAsAnotherReviewer() {
+        Load load = deliveredLoad();
+
+        asTrucker();
+        assertThatThrownBy(() -> insertRating(load, otherTrucker.userId, load.getShipperId(), "TRUCKER"))
+                .as("rater_id must be the caller")
+                .isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
+    void ac7_truckerCannotInsertRatingForALoadTheyDoNotHold() {
+        Load load = deliveredLoad();
+
+        asOtherTrucker();
+        assertThatThrownBy(() -> insertRating(load, otherTrucker.userId, load.getShipperId(), "TRUCKER"))
+                .isInstanceOf(DataAccessException.class);
+    }
+
+    @Test
+    void ac7_truckerCannotEditOrDeleteARatingAfterWritingIt() {
+        Load load = deliveredLoad();
+        asTrucker();
+        ratingService.rateShipper(load.getId(), trucker.userId, new CreateRatingRequest(5, null));
+
+        asTrucker();
+        int updated = jdbc.update("UPDATE freightclub.load_ratings SET rating = 1 WHERE load_id = ?", load.getId());
+        int deleted = jdbc.update("DELETE FROM freightclub.load_ratings WHERE load_id = ?", load.getId());
+        assertThat(updated).as("ratings are immutable for non-owners").isZero();
+        assertThat(deleted).isZero();
+    }
+
+    @Test
+    void ac7_unrelatedTruckerCannotReadTheRating() {
+        Load load = deliveredLoad();
+        asTrucker();
+        ratingService.rateShipper(load.getId(), trucker.userId, new CreateRatingRequest(5, null));
+
+        asOtherTrucker();
+        Integer visible = jdbc.queryForObject(
+                "SELECT count(*) FROM freightclub.load_ratings WHERE load_id = ?", Integer.class, load.getId());
+        assertThat(visible).isZero();
+    }
+
     // ---------------------------------------------------------------- helpers
 
     /**
@@ -434,6 +522,23 @@ class TruckerLifecycleRlsTest {
         jdbc.update("INSERT INTO freightclub.load_events (id, tenant_id, load_id, actor_id, event_type, created_at) "
                         + "VALUES (?, ?, ?, ?, ?, now())",
                 java.util.UUID.randomUUID().toString(), load.getTenantId(), load.getId(), actorId, type);
+    }
+
+    private Load deliveredLoad() {
+        Load load = givenOpenLoad();
+        asTrucker();
+        loadService.claimLoad(load.getId(), trucker.userId);
+        documentService.uploadBolPhoto(load.getId(), trucker.userId, photo("bol.jpg"));
+        loadService.markPickedUp(load.getId(), trucker.userId, null, null);
+        documentService.uploadPodPhoto(load.getId(), trucker.userId, photo("pod.jpg"));
+        loadService.markDelivered(load.getId(), trucker.userId);
+        return load;
+    }
+
+    private void insertRating(Load load, String raterId, String rateeId, String role) {
+        jdbc.update("INSERT INTO freightclub.load_ratings (id, tenant_id, load_id, rater_id, ratee_id, rating, reviewer_role) "
+                        + "VALUES (?, ?, ?, ?, ?, 5, ?)",
+                java.util.UUID.randomUUID().toString(), load.getTenantId(), load.getId(), raterId, rateeId, role);
     }
 
     private static MockMultipartFile photo(String name) {

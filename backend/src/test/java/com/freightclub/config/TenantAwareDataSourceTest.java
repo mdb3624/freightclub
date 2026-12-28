@@ -86,4 +86,97 @@ class TenantAwareDataSourceTest {
         // Only the original acquisition-time SET LOCAL — no second call once context is gone.
         verify(statement, times(1)).execute(anyString());
     }
+
+    // US-889: the signed-in user rides alongside the tenant so user-based policy branches
+    // (assigned trucker) can match. Absent user means nothing is issued and those branches
+    // evaluate false, so the default is fail-closed.
+
+    @Test
+    void issuesUserSetting_alongsideTenant_whenUserBound() throws Exception {
+        DataSource rawDataSource = mock(DataSource.class);
+        Connection rawConnection = mock(Connection.class);
+        Statement statement = mock(Statement.class);
+        when(rawDataSource.getConnection()).thenReturn(rawConnection);
+        when(rawConnection.createStatement()).thenReturn(statement);
+
+        TenantContextHolder.setTenantId("tenant-1");
+        TenantContextHolder.setUserId("user-9");
+        new TenantAwareDataSource(rawDataSource).getConnection();
+
+        verify(statement).execute("SET LOCAL app.current_tenant = 'tenant-1'");
+        verify(statement).execute("SET LOCAL app.current_user_id = 'user-9'");
+    }
+
+    @Test
+    void issuesNoUserSetting_whenNoUserBound() throws Exception {
+        DataSource rawDataSource = mock(DataSource.class);
+        Connection rawConnection = mock(Connection.class);
+        Statement statement = mock(Statement.class);
+        when(rawDataSource.getConnection()).thenReturn(rawConnection);
+        when(rawConnection.createStatement()).thenReturn(statement);
+
+        TenantContextHolder.setTenantId("tenant-1");
+        new TenantAwareDataSource(rawDataSource).getConnection();
+
+        verify(statement, times(1)).execute(anyString());
+        verify(statement, never()).execute(contains("app.current_user_id"));
+    }
+
+    @Test
+    void reappliesUserSetting_afterCommit() throws Exception {
+        DataSource rawDataSource = mock(DataSource.class);
+        Connection rawConnection = mock(Connection.class);
+        Statement statement = mock(Statement.class);
+        when(rawDataSource.getConnection()).thenReturn(rawConnection);
+        when(rawConnection.createStatement()).thenReturn(statement);
+
+        TenantContextHolder.setTenantId("tenant-1");
+        TenantContextHolder.setUserId("user-9");
+        Connection wrapped = new TenantAwareDataSource(rawDataSource).getConnection();
+        wrapped.commit();
+
+        verify(statement, times(2)).execute("SET LOCAL app.current_user_id = 'user-9'");
+    }
+
+    @Test
+    void escapesQuotesInUserId() throws Exception {
+        DataSource rawDataSource = mock(DataSource.class);
+        Connection rawConnection = mock(Connection.class);
+        Statement statement = mock(Statement.class);
+        when(rawDataSource.getConnection()).thenReturn(rawConnection);
+        when(rawConnection.createStatement()).thenReturn(statement);
+
+        TenantContextHolder.setTenantId("tenant-1");
+        TenantContextHolder.setUserId("u'; DROP TABLE loads; --");
+        new TenantAwareDataSource(rawDataSource).getConnection();
+
+        verify(statement).execute("SET LOCAL app.current_user_id = 'u''; DROP TABLE loads; --'");
+    }
+
+    @Test
+    void issuesNothing_whenOnlyUserBound() throws Exception {
+        DataSource rawDataSource = mock(DataSource.class);
+        Connection rawConnection = mock(Connection.class);
+        when(rawDataSource.getConnection()).thenReturn(rawConnection);
+
+        TenantContextHolder.setUserId("user-9");
+        new TenantAwareDataSource(rawDataSource).getConnection();
+
+        verify(rawConnection, never()).createStatement();
+    }
+
+    @Test
+    void usernamePasswordOverload_appliesUserSettingToo() throws Exception {
+        DataSource rawDataSource = mock(DataSource.class);
+        Connection rawConnection = mock(Connection.class);
+        Statement statement = mock(Statement.class);
+        when(rawDataSource.getConnection("u", "p")).thenReturn(rawConnection);
+        when(rawConnection.createStatement()).thenReturn(statement);
+
+        TenantContextHolder.setTenantId("tenant-1");
+        TenantContextHolder.setUserId("user-9");
+        new TenantAwareDataSource(rawDataSource).getConnection("u", "p");
+
+        verify(statement).execute("SET LOCAL app.current_user_id = 'user-9'");
+    }
 }

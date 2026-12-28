@@ -80,6 +80,7 @@ export function RatingForm({
           onClick={() => onSubmit(stars, comment || undefined)}
           isLoading={isPending}
           disabled={stars === 0}
+          data-testid="rating-submit-btn"
         >
           Submit Rating
         </Button>

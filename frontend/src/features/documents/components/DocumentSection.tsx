@@ -140,6 +140,7 @@ export function DocumentSection({ loadId, loadStatus, role, documents }: Props) 
               </p>
               <input
                 ref={bolPhotoRef}
+                data-testid="bol-photo-input"
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 className="hidden"
@@ -165,6 +166,7 @@ export function DocumentSection({ loadId, loadStatus, role, documents }: Props) 
                 </p>
                 <input
                   ref={podPhotoRef}
+                  data-testid="pod-photo-input"
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   className="hidden"

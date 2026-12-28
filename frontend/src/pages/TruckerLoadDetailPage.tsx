@@ -180,6 +180,7 @@ export function TruckerLoadDetailPage() {
                   <Button
                     onClick={() => setPendingAction('pickup')}
                     disabled={!hasBolPhoto}
+                    data-testid="pickup-btn"
                     title={!hasBolPhoto ? 'Upload a BOL photo above to continue' : undefined}
                   >
                     {hasBolPhoto ? 'Mark as Picked Up' : 'Upload BOL Photo to Continue'}
@@ -189,6 +190,7 @@ export function TruckerLoadDetailPage() {
                   <Button
                     onClick={() => setPendingAction('deliver')}
                     disabled={!hasPodPhoto}
+                    data-testid="deliver-btn"
                     title={!hasPodPhoto ? 'Upload a POD photo above to continue' : undefined}
                   >
                     {hasPodPhoto ? 'Mark as Delivered' : 'Upload POD Photo to Continue'}
@@ -238,6 +240,7 @@ export function TruckerLoadDetailPage() {
                     <Button
                       isLoading={isPickingUp || isDelivering}
                       onClick={confirmAction}
+                      data-testid="confirm-action-btn"
                     >
                       {pendingAction === 'pickup' ? 'Yes, I have the load' : 'Yes, delivered'}
                     </Button>

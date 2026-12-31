@@ -96,7 +96,7 @@ class RatingServiceTest {
 
             try (MockedStatic<TenantContextHolder> ctx = mockStatic(TenantContextHolder.class)) {
                 ctx.when(TenantContextHolder::getTenantId).thenReturn("tenant-1");
-                when(loadRepository.findByIdAndTenantIdAndDeletedAtIsNull("load-1", "tenant-1"))
+                when(loadRepository.findByIdAndDeletedAtIsNull("load-1"))
                         .thenReturn(Optional.of(load));
 
                 var result = ratingService.rateTrucker("load-1", "shipper-1",
@@ -112,7 +112,7 @@ class RatingServiceTest {
             Load load = makeDeliveredLoad("load-1", "other-shipper", "trucker-1");
             try (MockedStatic<TenantContextHolder> ctx = mockStatic(TenantContextHolder.class)) {
                 ctx.when(TenantContextHolder::getTenantId).thenReturn("tenant-1");
-                when(loadRepository.findByIdAndTenantIdAndDeletedAtIsNull("load-1", "tenant-1"))
+                when(loadRepository.findByIdAndDeletedAtIsNull("load-1"))
                         .thenReturn(Optional.of(load));
 
                 assertThatThrownBy(() ->
@@ -127,7 +127,7 @@ class RatingServiceTest {
             Load load = makeDeliveredLoad("load-1", "shipper-1", null);
             try (MockedStatic<TenantContextHolder> ctx = mockStatic(TenantContextHolder.class)) {
                 ctx.when(TenantContextHolder::getTenantId).thenReturn("tenant-1");
-                when(loadRepository.findByIdAndTenantIdAndDeletedAtIsNull("load-1", "tenant-1"))
+                when(loadRepository.findByIdAndDeletedAtIsNull("load-1"))
                         .thenReturn(Optional.of(load));
 
                 assertThatThrownBy(() ->
@@ -143,7 +143,7 @@ class RatingServiceTest {
             when(ratingRepository.existsByLoadIdAndReviewerId("load-1", "shipper-1")).thenReturn(true);
             try (MockedStatic<TenantContextHolder> ctx = mockStatic(TenantContextHolder.class)) {
                 ctx.when(TenantContextHolder::getTenantId).thenReturn("tenant-1");
-                when(loadRepository.findByIdAndTenantIdAndDeletedAtIsNull("load-1", "tenant-1"))
+                when(loadRepository.findByIdAndDeletedAtIsNull("load-1"))
                         .thenReturn(Optional.of(load));
 
                 assertThatThrownBy(() ->
@@ -159,7 +159,7 @@ class RatingServiceTest {
             load.setStatus(LoadStatus.IN_TRANSIT);
             try (MockedStatic<TenantContextHolder> ctx = mockStatic(TenantContextHolder.class)) {
                 ctx.when(TenantContextHolder::getTenantId).thenReturn("tenant-1");
-                when(loadRepository.findByIdAndTenantIdAndDeletedAtIsNull("load-1", "tenant-1"))
+                when(loadRepository.findByIdAndDeletedAtIsNull("load-1"))
                         .thenReturn(Optional.of(load));
 
                 assertThatThrownBy(() ->
@@ -189,7 +189,7 @@ class RatingServiceTest {
 
             try (MockedStatic<TenantContextHolder> ctx = mockStatic(TenantContextHolder.class)) {
                 ctx.when(TenantContextHolder::getTenantId).thenReturn("tenant-1");
-                when(loadRepository.findByIdAndTenantIdAndDeletedAtIsNull("load-1", "tenant-1"))
+                when(loadRepository.findByIdAndDeletedAtIsNull("load-1"))
                         .thenReturn(Optional.of(load));
 
                 var result = ratingService.rateShipper("load-1", "trucker-1",
@@ -205,7 +205,7 @@ class RatingServiceTest {
             Load load = makeDeliveredLoad("load-1", "shipper-1", "other-trucker");
             try (MockedStatic<TenantContextHolder> ctx = mockStatic(TenantContextHolder.class)) {
                 ctx.when(TenantContextHolder::getTenantId).thenReturn("tenant-1");
-                when(loadRepository.findByIdAndTenantIdAndDeletedAtIsNull("load-1", "tenant-1"))
+                when(loadRepository.findByIdAndDeletedAtIsNull("load-1"))
                         .thenReturn(Optional.of(load));
 
                 assertThatThrownBy(() ->
@@ -221,7 +221,7 @@ class RatingServiceTest {
             when(ratingRepository.existsByLoadIdAndReviewerId("load-1", "trucker-1")).thenReturn(true);
             try (MockedStatic<TenantContextHolder> ctx = mockStatic(TenantContextHolder.class)) {
                 ctx.when(TenantContextHolder::getTenantId).thenReturn("tenant-1");
-                when(loadRepository.findByIdAndTenantIdAndDeletedAtIsNull("load-1", "tenant-1"))
+                when(loadRepository.findByIdAndDeletedAtIsNull("load-1"))
                         .thenReturn(Optional.of(load));
 
                 assertThatThrownBy(() ->

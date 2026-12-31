@@ -78,7 +78,21 @@ public class TenantAwareDataSource extends DelegatingDataSource {
         connection.setAutoCommit(false);
         try (Statement statement = connection.createStatement()) {
             statement.execute("SET LOCAL app.current_tenant = '" + tenantId.replace("'", "''") + "'");
+            applyUserContext(statement);
         }
+    }
+
+    // US-889: the signed-in user, alongside the tenant, so policies can grant a trucker access
+    // to loads assigned to them even though those rows belong to the shipper's tenant. Absent
+    // user = nothing issued = every user-based policy branch evaluates false (fail closed).
+    private void applyUserContext(Statement statement) throws SQLException {
+        String userId;
+        try {
+            userId = TenantContextHolder.getCurrentUserId();
+        } catch (IllegalStateException e) {
+            return;
+        }
+        statement.execute("SET LOCAL app.current_user_id = '" + userId.replace("'", "''") + "'");
     }
 
     // Reissues SET LOCAL immediately after every commit()/rollback() on this physical

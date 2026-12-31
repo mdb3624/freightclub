@@ -15,7 +15,6 @@ import com.freightclub.exception.RatingNotAllowedException;
 import com.freightclub.repository.LoadRepository;
 import com.freightclub.repository.RatingRepository;
 import com.freightclub.repository.UserRepository;
-import com.freightclub.security.TenantContextHolder;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
@@ -62,7 +61,7 @@ public class RatingService {
     @CacheEvict(value = {"ratingSummary", "ratingList"}, allEntries = true)
     public RatingResponse rateTrucker(String loadId, String shipperId, CreateRatingRequest req) {
         validateScore(req.stars());
-        Load load = requireRatableLoad(loadId, TenantContextHolder.getTenantId());
+        Load load = requireRatableLoad(loadId);
         if (!shipperId.equals(load.getShipperId())) {
             throw new LoadNotFoundException(loadId);
         }
@@ -78,7 +77,7 @@ public class RatingService {
     @CacheEvict(value = {"ratingSummary", "ratingList"}, allEntries = true)
     public RatingResponse rateShipper(String loadId, String truckerId, CreateRatingRequest req) {
         validateScore(req.stars());
-        Load load = requireRatableLoad(loadId, TenantContextHolder.getTenantId());
+        Load load = requireRatableLoad(loadId);
         if (!truckerId.equals(load.getTruckerId())) {
             throw new LoadNotFoundException(loadId);
         }
@@ -172,8 +171,10 @@ public class RatingService {
         return RatingResponse.from(ratingRepository.save(r));
     }
 
-    private Load requireRatableLoad(String loadId, String tenantId) {
-        Load load = loadRepository.findByIdAndTenantIdAndDeletedAtIsNull(loadId, tenantId)
+    // RLS decides visibility: the shipper sees its own load, the assigned trucker sees it across
+    // tenants (US-889). The explicit shipper/trucker checks in the callers stay as defence in depth.
+    private Load requireRatableLoad(String loadId) {
+        Load load = loadRepository.findByIdAndDeletedAtIsNull(loadId)
                 .orElseThrow(() -> new LoadNotFoundException(loadId));
         if (!RATABLE_STATUSES.contains(load.getStatus())) {
             throw new RatingNotAllowedException(

@@ -222,8 +222,9 @@ public class DocumentService {
     }
 
     private Load requireAccessToLoad(String loadId, String requesterId) {
-        Load load = loadRepository
-                .findByIdAndTenantIdAndDeletedAtIsNull(loadId, TenantContextHolder.getTenantId())
+        // US-889: row-level security decides which loads this caller can see (the shipper's own,
+        // or the ones assigned to the trucker); the explicit check below names the two parties.
+        Load load = loadRepository.findByIdAndDeletedAtIsNull(loadId)
                 .orElseThrow(() -> new LoadNotFoundException(loadId));
         if (!requesterId.equals(load.getShipperId()) && !requesterId.equals(load.getTruckerId())) {
             throw new LoadNotFoundException(loadId);

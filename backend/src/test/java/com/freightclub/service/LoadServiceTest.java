@@ -2,6 +2,8 @@ package com.freightclub.service;
 
 import com.freightclub.domain.Claim;
 import com.freightclub.domain.ClaimStatus;
+import com.freightclub.domain.LoadEvent;
+import org.springframework.dao.DataIntegrityViolationException;
 import com.freightclub.domain.EquipmentType;
 import com.freightclub.domain.Load;
 import com.freightclub.domain.LoadStatus;
@@ -28,6 +30,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -520,6 +524,31 @@ class LoadServiceTest {
         }
 
         @Test
+        @DisplayName("US-889: writes the DELIVERED event, then flushes, then publishes and invoices")
+        void flushesBetweenEventAndInvoice_inOrder() throws Exception {
+            Load load = buildLoad(LoadStatus.IN_TRANSIT);
+            load.setTruckerId("trucker-1");
+            load.setPayRate(BigDecimal.valueOf(2000));
+            when(loadRepository.findByIdAndDeletedAtIsNull(LOAD_ID))
+                    .thenReturn(Optional.of(load));
+            when(documentService.hasPodPhoto(LOAD_ID)).thenReturn(true);
+            when(loadRepository.save(any())).thenReturn(load);
+            when(userRepository.findById(anyString())).thenReturn(Optional.of(new User()));
+
+            Object response = loadService.markDelivered(LOAD_ID, "trucker-1");
+
+            assertThat(response).isNotNull();
+            ArgumentCaptor<LoadEvent> event = ArgumentCaptor.forClass(LoadEvent.class);
+            InOrder order = inOrder(loadEventRepository, loadRepository, eventPublisher, paymentService);
+            order.verify(loadEventRepository).save(event.capture());
+            order.verify(loadRepository).flush();
+            order.verify(eventPublisher).publishEvent(any(LoadDeliveredEvent.class));
+            order.verify(paymentService).createInvoice(anyString(), anyString(), anyString(), anyString(), anyLong());
+            assertThat(event.getValue().getEventType()).isEqualTo("DELIVERED");
+            assertThat(load.getDeliveredAt()).isNotNull();
+        }
+
+        @Test
         @DisplayName("completes delivery even when invoice creation throws")
         void invoiceCreationFails_deliveryStillCompletes() throws Exception {
             Load load = buildLoad(LoadStatus.IN_TRANSIT);
@@ -604,7 +633,7 @@ class LoadServiceTest {
             Load load = buildLoad(LoadStatus.OPEN);
             when(loadRepository.findByIdAndDeletedAtIsNullForUpdate(LOAD_ID))
                     .thenReturn(Optional.of(load));
-            when(loadRepository.save(any())).thenReturn(load);
+            when(loadRepository.saveAndFlush(any())).thenReturn(load);
 
             loadService.claimLoad(LOAD_ID, TRUCKER_ID);
 
@@ -612,6 +641,64 @@ class LoadServiceTest {
             assertThat(load.getTruckerId()).isEqualTo(TRUCKER_ID);
             verify(claimRepository).save(any(Claim.class));
             verify(eventPublisher).publishEvent(any(LoadClaimedEvent.class));
+        }
+
+        @Test
+        @DisplayName("writes a CLAIMED event for the claiming trucker and returns the response")
+        void happyPath_writesClaimedEventAndReturnsResponse() {
+            when(loadRepository.findFirstByTruckerIdAndStatusInAndDeletedAtIsNull(
+                    eq(TRUCKER_ID), any()))
+                    .thenReturn(Optional.empty());
+            Load load = buildLoad(LoadStatus.OPEN);
+            when(loadRepository.findByIdAndDeletedAtIsNullForUpdate(LOAD_ID))
+                    .thenReturn(Optional.of(load));
+            when(loadRepository.saveAndFlush(any())).thenReturn(load);
+
+            Object response = loadService.claimLoad(LOAD_ID, TRUCKER_ID);
+
+            ArgumentCaptor<LoadEvent> event = ArgumentCaptor.forClass(LoadEvent.class);
+            verify(loadEventRepository).save(event.capture());
+            assertThat(event.getValue().getEventType()).isEqualTo("CLAIMED");
+            assertThat(event.getValue().getActorId()).isEqualTo(TRUCKER_ID);
+            assertThat(response).isNotNull();
+        }
+
+        @Test
+        @DisplayName("US-889 BR-7: a concurrent claim that trips the one-active-load index is refused cleanly")
+        void uniqueIndexViolation_translatesToNotClaimable() {
+            when(loadRepository.findFirstByTruckerIdAndStatusInAndDeletedAtIsNull(
+                    eq(TRUCKER_ID), any()))
+                    .thenReturn(Optional.empty());
+            Load load = buildLoad(LoadStatus.OPEN);
+            when(loadRepository.findByIdAndDeletedAtIsNullForUpdate(LOAD_ID))
+                    .thenReturn(Optional.of(load));
+            when(loadRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException(
+                    "could not execute statement",
+                    new RuntimeException("duplicate key value violates unique constraint \"uq_loads_one_active_per_trucker\"")));
+
+            assertThatThrownBy(() -> loadService.claimLoad(LOAD_ID, TRUCKER_ID))
+                    .isInstanceOf(LoadNotClaimableException.class)
+                    .hasMessageContaining("already have an active load");
+            verify(claimRepository, never()).save(any(Claim.class));
+            verify(loadEventRepository, never()).save(any());
+            verify(eventPublisher, never()).publishEvent(any(LoadClaimedEvent.class));
+        }
+
+        @Test
+        @DisplayName("US-889: any other integrity violation on the claim is rethrown, not disguised")
+        void otherIntegrityViolation_isRethrown() {
+            when(loadRepository.findFirstByTruckerIdAndStatusInAndDeletedAtIsNull(
+                    eq(TRUCKER_ID), any()))
+                    .thenReturn(Optional.empty());
+            Load load = buildLoad(LoadStatus.OPEN);
+            when(loadRepository.findByIdAndDeletedAtIsNullForUpdate(LOAD_ID))
+                    .thenReturn(Optional.of(load));
+            DataIntegrityViolationException other = new DataIntegrityViolationException(
+                    "could not execute statement", new RuntimeException("violates foreign key constraint \"fk_loads_trucker\""));
+            when(loadRepository.saveAndFlush(any())).thenThrow(other);
+
+            assertThatThrownBy(() -> loadService.claimLoad(LOAD_ID, TRUCKER_ID))
+                    .isSameAs(other);
         }
 
         @Test

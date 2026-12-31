@@ -30,6 +30,7 @@ export function StarRating({ value, onChange, size = 'md', readOnly = false }: P
           onMouseLeave={() => !readOnly && setHover(0)}
           onClick={() => onChange?.(n)}
           aria-label={`${n} star${n !== 1 ? 's' : ''}`}
+          data-testid={`star-${n}`}
         >
           ★
         </button>

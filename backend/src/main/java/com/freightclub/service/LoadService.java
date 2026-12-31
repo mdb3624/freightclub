@@ -30,6 +30,7 @@ import com.freightclub.repository.LoadRepository;
 import com.freightclub.repository.UserRepository;
 import com.freightclub.security.TenantContextHolder;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -264,11 +265,27 @@ public class LoadService {
         }
         load.setStatus(LoadStatus.CLAIMED);
         load.setTruckerId(truckerId);
-        Load saved = loadRepository.save(load);
+        // US-889: flush the assignment before the claim/event rows. Hibernate runs INSERTs ahead
+        // of UPDATEs, and the child-table policies only admit a trucker once the load row
+        // already names them.
+        Load saved = saveAssignment(load);
         recordClaim(saved, truckerId);
         writeEvent(saved, "CLAIMED", truckerId);
         eventPublisher.publishEvent(new LoadClaimedEvent(saved, truckerId));
         return buildResponse(saved);
+    }
+
+    // BR-7: the unique index uq_loads_one_active_per_trucker is the authority when two claims
+    // by one trucker race past the up-front check above.
+    private Load saveAssignment(Load load) {
+        try {
+            return loadRepository.saveAndFlush(load);
+        } catch (DataIntegrityViolationException e) {
+            if (String.valueOf(e.getMostSpecificCause().getMessage()).contains("uq_loads_one_active_per_trucker")) {
+                throw new LoadNotClaimableException("You already have an active load. Deliver it before claiming another.");
+            }
+            throw e;
+        }
     }
 
     public LoadResponse markPickedUp(String id, String truckerId, String exceptionNotes, MultipartFile exceptionPhoto) {
@@ -302,6 +319,9 @@ public class LoadService {
         load.setDeliveredAt(LocalDateTime.now());
         Load saved = loadRepository.save(load);
         writeEvent(saved, "DELIVERED", truckerId);
+        // US-889: the event must be written while the load is still IN_TRANSIT, and the invoice
+        // only once the row is DELIVERED. One flush orders both (INSERTs, then the UPDATE).
+        loadRepository.flush();
         eventPublisher.publishEvent(new LoadDeliveredEvent(saved, truckerId));
 
         // Auto-create a PENDING invoice for payment collection

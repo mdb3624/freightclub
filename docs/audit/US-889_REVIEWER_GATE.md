@@ -1,6 +1,6 @@
 # US-889 REVIEWER gate (PR #144), 2026-12-31
 
-**Verdict: REJECTED (one hard gate), everything else passes.** Fix the mutation gate below, then re-review that item only.
+**Verdict: REJECTED on first pass (mutation gate); CLEARED on re-review, same day.** See the re-review section. Remaining items are flags and pre-deploy tasks.
 
 ## Hard gates
 | Gate | Result | Evidence |
@@ -10,7 +10,7 @@
 | Evidence screenshot | N/A | Story flag `FULL_STACK_SCHEMA`, "no new UI". Frontend diff is `data-testid` attributes only |
 | E2E / console-network guard | PASS | `trucker-real-backend-lifecycle.spec.ts` runs the full lifecycle with no mocks; API 4xx/5xx and console-error guard armed after claim |
 | New endpoints | PASS | None added |
-| Mutation coverage (RLS and claim classes) | **FAIL** | See below |
+| Mutation coverage (RLS and claim classes) | **PASS on re-review** (first pass FAIL) | See below |
 | Sequential lock / traceability | FLAG | See below |
 
 ## Mutation gate (`-Pmutation-test`, targets overridden)
@@ -32,3 +32,8 @@
 ## Before deploy (unchanged)
 - Run the duplicate-active-load query from `V20261227_1100` against production.
 - User decision on keeping the column-guard trigger.
+
+## Re-review (mutation gate)
+Added to `LoadServiceTest`: flush ordering and DELIVERED event in `markDelivered`, CLAIMED event and response in `claimLoad`, the unique-index translation, and rethrow of any other integrity violation. `saveAssignment` now imports `DataIntegrityViolationException` (style flag cleared).
+Re-ran `-Pmutation-test` on `LoadService` with `LoadServiceTest*`: **0 non-killed mutants in `claimLoad`, `saveAssignment`, `markDelivered`** (was 6 survivors and 1 no-coverage). Remaining survivors in the class are in methods this PR did not touch. `TenantAwareDataSource` / `TenantContextHolder`: 0 survivors on lines added by this PR.
+CI on the re-review commit must be green before this item is final.

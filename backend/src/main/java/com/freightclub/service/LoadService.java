@@ -30,6 +30,7 @@ import com.freightclub.repository.LoadRepository;
 import com.freightclub.repository.UserRepository;
 import com.freightclub.security.TenantContextHolder;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -279,7 +280,7 @@ public class LoadService {
     private Load saveAssignment(Load load) {
         try {
             return loadRepository.saveAndFlush(load);
-        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+        } catch (DataIntegrityViolationException e) {
             if (String.valueOf(e.getMostSpecificCause().getMessage()).contains("uq_loads_one_active_per_trucker")) {
                 throw new LoadNotClaimableException("You already have an active load. Deliver it before claiming another.");
             }
